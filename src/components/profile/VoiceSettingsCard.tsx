@@ -13,6 +13,7 @@ import {
   subscribeVoices,
   type SpeechRate,
 } from '../../lib/audio';
+import {TeluguVoiceGuideModal} from '../TeluguVoiceGuideModal';
 
 interface VoiceSettingsCardProps {
   onToast?: (msg: string) => void;
@@ -35,12 +36,15 @@ export const VoiceSettingsCard: React.FC<VoiceSettingsCardProps> = ({onToast}) =
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   const [, setVersion] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  const refreshVoices = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     if (!supported) return;
-    const unsub = subscribeVoices(() => setVersion((v) => v + 1));
+    const unsub = subscribeVoices(refreshVoices);
     // Re-check once after mount in case voices populated asynchronously before listener attached.
-    const t = window.setTimeout(() => setVersion((v) => v + 1), 350);
+    const t = window.setTimeout(refreshVoices, 350);
     return () => {
       unsub();
       window.clearTimeout(t);
@@ -150,9 +154,18 @@ export const VoiceSettingsCard: React.FC<VoiceSettingsCardProps> = ({onToast}) =
             </div>
 
             {voicesLoaded && teVoices.length === 0 && (
-              <div className="rounded-xl border border-[#f2c97d] bg-[#fff8e6] px-3 py-2 text-[11px] font-bold leading-relaxed text-[#6b4700]">
-                మీ ఫోన్‌లో తెలుగు వాయిస్ లేదు. ఫోన్‌లో: Settings → Text-to-speech → Google → Install
-                voice data → తెలుగు ఇన్‌స్టాల్ చేయండి.
+              <div className="rounded-xl border border-[#f2c97d] bg-[#fff8e6] px-3 py-2.5 text-[11px] font-bold leading-relaxed text-[#6b4700] space-y-2">
+                <p>
+                  మీ ఫోన్‌లో తెలుగు వాయిస్ లేదు. ఫోన్‌లో: Settings → Text-to-speech → Google → Install
+                  voice data → తెలుగు ఇన్‌స్టాల్ చేయండి.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen(true)}
+                  className="inline-flex items-center rounded-full border border-[#e0b23c] bg-white px-3 py-1 text-[11px] font-extrabold text-[#6b4700] shadow-xs hover:bg-[#fff3cc] transition cursor-pointer"
+                >
+                  సెటప్ గైడ్ చూడండి →
+                </button>
               </div>
             )}
           </div>
@@ -207,6 +220,16 @@ export const VoiceSettingsCard: React.FC<VoiceSettingsCardProps> = ({onToast}) =
           </p>
         </>
       )}
+
+      <TeluguVoiceGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onResolved={() => {
+          refreshVoices();
+          notify('🎉 తెలుగు వాయిస్ సిద్ధంగా ఉంది!');
+        }}
+        onToast={notify}
+      />
     </section>
   );
 };

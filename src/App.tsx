@@ -1,5 +1,5 @@
 import {Volume2, VolumeX, X} from 'lucide-react';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {BooksShelfView} from './components/BooksShelfView';
 import {BrandCompactFooter, SignatureFooter} from './components/brand/SignatureFooter';
 import {SplashScreen} from './components/brand/SplashScreen';
@@ -7,6 +7,7 @@ import {IndianFlagIcon} from './components/IndianFlagIcon';
 import {CONTENT_LANG_KEY, type ContentLang} from './components/LanguageToggle';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PWAInstallButton, PWAShareButton} from './components/PWAInstallButton';
+import {TeluguVoiceGuideModal} from './components/TeluguVoiceGuideModal';
 import {ENGLISH_LESSONS, ENGLISH_MISCONCEPTIONS} from './data/english';
 import {EVS_LESSONS, EVS_MISCONCEPTIONS} from './data/evs';
 import {MATHS_LESSONS, MATHS_MISCONCEPTIONS} from './data/maths';
@@ -19,6 +20,7 @@ import {
   getAvailableVoices,
   isAppMuted,
   playChime,
+  refreshVoicesAndCheck,
   setAppMuted,
   stopSpeech,
   subscribeVoices,
@@ -97,8 +99,17 @@ export default function App() {
     return saved === 'te' || saved === 'en' || saved === 'both' ? saved : 'both';
   });
   const [toast, setToast] = useState<string | null>(null);
-  const [voiceTick, setVoiceTick] = useState(0);
-  const [teVoiceBannerDismissed, setTeVoiceBannerDismissed] = useState(false);
+  const [missingTeluguVoice, setMissingTeluguVoice] = useState(false);
+  const [voiceBannerDismissed, setVoiceBannerDismissed] = useState(false);
+  const [voiceGuideOpen, setVoiceGuideOpen] = useState(false);
+  const prevMissingTeRef = useRef(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  }, []);
 
   const isSubjectTab = tab === 'telugu' || tab === 'english' || tab === 'maths' || tab === 'evs';
   const isBooksFlow = booksOpen || isSubjectTab || overlay.kind === 'lesson';
@@ -110,20 +121,27 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const unsub = subscribeVoices(() => setVoiceTick((v) => v + 1));
-    const t = window.setTimeout(() => setVoiceTick((v) => v + 1), 600);
+    const syncVoiceStatus = () => {
+      const nowMissing = areVoicesLoaded() && getAvailableVoices('te-IN').length === 0;
+      if (prevMissingTeRef.current && !nowMissing) {
+        setVoiceBannerDismissed(false);
+        showToast('🎉 తెలుగు వాయిస్ గుర్తించబడింది!');
+      }
+      prevMissingTeRef.current = nowMissing;
+      setMissingTeluguVoice(nowMissing);
+    };
+    const unsub = subscribeVoices(syncVoiceStatus);
+    syncVoiceStatus();
+    const t = window.setTimeout(() => {
+      refreshVoicesAndCheck();
+    }, 600);
     return () => {
       unsub();
       window.clearTimeout(t);
     };
-  }, []);
+  }, [showToast]);
 
-  const showTeluguVoiceBanner = useMemo(() => {
-    if (teVoiceBannerDismissed) return false;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
-    void voiceTick;
-    return areVoicesLoaded() && getAvailableVoices('te-IN').length === 0;
-  }, [teVoiceBannerDismissed, voiceTick]);
+  const showTeluguVoiceBanner = missingTeluguVoice && !voiceBannerDismissed;
 
   useEffect(() => {
     try {
@@ -191,13 +209,6 @@ export default function App() {
   useEffect(() => {
     if (!muted) setSoundHint(false);
   }, [muted]);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 2400);
-  }, []);
 
   useEffect(() => {
     const onGlobalToast = (e: Event) => {
@@ -380,13 +391,22 @@ export default function App() {
       className="fixed top-[56px] inset-x-0 z-30 px-3 pointer-events-none"
     >
       <div className="pointer-events-auto mx-auto flex max-w-[720px] items-start gap-2 rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3 py-2 text-[11px] font-bold leading-snug text-[#6b4700] shadow-md">
-        <span className="flex-1">
-          తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data → తెలుగు
-          ఇన్‌స్టాల్ చేయండి.
-        </span>
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <p>
+            తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data → తెలుగు
+            ఇన్‌స్టాల్ చేయండి.
+          </p>
+          <button
+            type="button"
+            onClick={() => setVoiceGuideOpen(true)}
+            className="inline-flex items-center rounded-full border border-[#e0b23c] bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#6b4700] shadow-xs hover:bg-[#fff3cc] transition cursor-pointer"
+          >
+            సెటప్ గైడ్ చూడండి →
+          </button>
+        </div>
         <button
           type="button"
-          onClick={() => setTeVoiceBannerDismissed(true)}
+          onClick={() => setVoiceBannerDismissed(true)}
           aria-label="సూచనను మూసివేయి"
           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#6b4700] hover:bg-[#ffefc2] cursor-pointer"
         >
@@ -395,6 +415,20 @@ export default function App() {
       </div>
     </div>
   ) : null;
+
+  const voiceGuideModalNode = (
+    <TeluguVoiceGuideModal
+      open={voiceGuideOpen}
+      onClose={() => setVoiceGuideOpen(false)}
+      onResolved={() => {
+        prevMissingTeRef.current = false;
+        setMissingTeluguVoice(false);
+        setVoiceBannerDismissed(false);
+        showToast('🎉 తెలుగు వాయిస్ సిద్ధంగా ఉంది!');
+      }}
+      onToast={showToast}
+    />
+  );
 
   const toastNode = toast ? (
     <div
@@ -518,6 +552,7 @@ export default function App() {
       <div className="min-h-screen bg-[#f4fbf6] text-[#17302b] flex flex-col">
         {showSplash && <SplashScreen onDismiss={() => setShowSplash(false)} />}
         {renderBooksContent()}
+        {voiceGuideModalNode}
         {toastNode}
       </div>
     );
@@ -667,6 +702,7 @@ export default function App() {
         {renderMain()}
       </main>
 
+      {voiceGuideModalNode}
       {toastNode}
 
       {!showSplash && guideVisible && (

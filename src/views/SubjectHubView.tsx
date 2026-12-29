@@ -8,6 +8,7 @@ import {SpeakButton} from '../components/SpeakButton';
 import {getTextbookLesson, getTextbookStepCount} from '../data/textbookIndex';
 import {playChime} from '../lib/audio';
 import {getTbLessonTe, pickBilingualText, uiLabel} from '../lib/bilingual';
+import {getLessonCoverUrl} from '../lib/lessonCovers';
 import {SUBJECT_COVERS} from '../lib/subjectCovers';
 import type {SelfCheckLevel, SemesterId, SubjectId, UnitLesson} from '../types/curriculum';
 
@@ -36,6 +37,7 @@ const META: Record<
     subtitle: string;
     emoji: string;
     accent: string;
+    cardStrip: string;
     welcomeText: string;
     welcomeLang: 'te-IN' | 'en-IN';
   }
@@ -46,6 +48,7 @@ const META: Record<
     subtitle: 'తెలుగు వికాసం',
     emoji: '📖',
     accent: 'from-[#1b7a45] to-[#269658]',
+    cardStrip: 'from-[#fff4e4] to-[#ffe6c4]',
     welcomeText: '4వ తరగతి తెలుగు వికాసం! పాఠాలు చదువుతూ, పద్యాలు వింటూ, వర్క్‌బుక్ ఆటలు ఆడుతూ నేర్చుకుందాం.',
     welcomeLang: 'te-IN',
   },
@@ -55,6 +58,7 @@ const META: Record<
     subtitle: 'Blossoms – 4',
     emoji: '🔤',
     accent: 'from-[#2466a8] to-[#3480cb]',
+    cardStrip: 'from-[#edf4ff] to-[#dbe9fc]',
     welcomeText: 'Welcome to Class 4 English Blossoms! Choose a unit and explore the Text Book and Work Book.',
     welcomeLang: 'en-IN',
   },
@@ -64,6 +68,7 @@ const META: Record<
     subtitle: 'Maths Magic',
     emoji: '🔢',
     accent: 'from-[#d43f73] to-[#e45c8a]',
+    cardStrip: 'from-[#fff0f6] to-[#fce1ec]',
     welcomeText: '4వ తరగతి గణితం ప్రపంచానికి స్వాగతం! తెలుగు మరియు ఇంగ్లీష్‌లో లెక్కలు ఆడుతూ నేర్చుకుందాం.',
     welcomeLang: 'te-IN',
   },
@@ -73,6 +78,7 @@ const META: Record<
     subtitle: 'Our Wonderful World',
     emoji: '🌿',
     accent: 'from-[#0f766e] to-[#14b8a6]',
+    cardStrip: 'from-[#eafaf7] to-[#d5f1ec]',
     welcomeText: '4వ తరగతి పరిసరాల విజ్ఞానం! మన చుట్టూ ఉన్న ప్రపంచం గురించి సరదాగా తెలుసుకుందాం.',
     welcomeLang: 'te-IN',
   },
@@ -379,7 +385,7 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
           </section>
         ) : (
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {visibleLessons.map((lesson) => {
+            {visibleLessons.map((lesson, idx) => {
               const tbLesson = getTextbookLesson(lesson.id);
               const tbTotal = tbLesson ? getTextbookStepCount(lesson.id) : 0;
               const tbDone = tbLesson
@@ -391,70 +397,101 @@ export const SubjectHubView: React.FC<SubjectHubViewProps> = ({
               const lTotal = lesson.steps.length;
               const wbComplete = lTotal > 0 && lDone >= lTotal;
               const level = levels[lesson.id];
+              const cardTitle =
+                effectiveLang === 'te' && getTbLessonTe(lesson.id)?.title
+                  ? getTbLessonTe(lesson.id)?.title
+                  : pickBilingualText(lesson.title, effectiveLang);
+              const coverUrl = getLessonCoverUrl(lesson.id, subject);
 
               return (
                 <article
                   key={lesson.id}
-                  className="flex flex-col justify-between rounded-[24px] border-2 border-[#cbe4d4] bg-white p-4 shadow-[0_3px_12px_rgba(27,122,69,0.08)] space-y-3"
+                  className="flex flex-col overflow-hidden rounded-[24px] border-2 border-[#cbe4d4] bg-white shadow-[0_3px_12px_rgba(27,122,69,0.08)]"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                      <span className="text-[#1b7a45] truncate">
-                        {effectiveLang === 'te' && getTbLessonTe(lesson.id)?.number
-                          ? getTbLessonTe(lesson.id)?.number
-                          : lesson.number}{' '}
-                        ·{' '}
-                        {effectiveLang === 'te' && getTbLessonTe(lesson.id)?.focusBadge
-                          ? getTbLessonTe(lesson.id)?.focusBadge
-                          : lesson.focusBadge}
+                  {/* Top Lesson Illustration Preview */}
+                  <div
+                    className={`relative h-44 w-full bg-gradient-to-b ${m.cardStrip} p-2 flex items-center justify-center border-b border-[#edf3ef]`}
+                  >
+                    <img
+                      src={coverUrl}
+                      alt={cardTitle || lesson.title}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full rounded-2xl bg-white object-contain p-1 shadow-xs"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-2.5 top-2.5 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[#17302b]/85 px-2 text-xs font-extrabold text-white tabular-nums shadow-sm"
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="absolute right-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-extrabold text-[#355543] shadow-sm whitespace-nowrap">
+                      {lesson.month}
+                    </span>
+                    {level && (
+                      <span
+                        title={level}
+                        className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#d6e8dc] bg-white/95 text-base shadow-sm"
+                      >
+                        {LEVEL_EMOJI[level]}
                       </span>
-                      <span className="flex items-center gap-1 shrink-0 text-[#5a7568] whitespace-nowrap">
-                        {level && <span title={level}>{LEVEL_EMOJI[level]}</span>}
-                        <span>{lesson.month}</span>
-                      </span>
-                    </div>
-
-                    <h3 className="mt-1.5 text-lg font-extrabold text-[#17302b] leading-snug">
-                      {effectiveLang === 'te' && getTbLessonTe(lesson.id)?.title
-                        ? getTbLessonTe(lesson.id)?.title
-                        : pickBilingualText(lesson.title, effectiveLang)}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[#4f6a5c] line-clamp-2">
-                      {tbLesson && effectiveLang === 'te' && getTbLessonTe(lesson.id)?.subtitle
-                        ? getTbLessonTe(lesson.id)?.subtitle
-                        : pickBilingualText(lesson.subtitle, effectiveLang)}
-                    </p>
+                    )}
                   </div>
 
-                  {/* Two big tactile buttons (min-h 48px) */}
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#e8f2ec]">
-                    <button
-                      type="button"
-                      onClick={() => onSelectLesson(lesson, tbLesson ? 'tb' : 'wb')}
-                      className="flex min-h-[48px] flex-col items-center justify-center rounded-xl bg-[#2466a8] px-2 py-1.5 text-white shadow-[0_3px_0_#163f6d] active:translate-y-0.5 transition cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
-                        <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                        <span>Text Book</span>
-                      </span>
-                      <span className="text-[10px] font-bold text-white/90 tabular-nums">
-                        {tbDone}/{tbTotal}
-                      </span>
-                    </button>
+                  <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                        <span className="text-[#1b7a45] truncate">
+                          {effectiveLang === 'te' && getTbLessonTe(lesson.id)?.number
+                            ? getTbLessonTe(lesson.id)?.number
+                            : lesson.number}{' '}
+                          ·{' '}
+                          {effectiveLang === 'te' && getTbLessonTe(lesson.id)?.focusBadge
+                            ? getTbLessonTe(lesson.id)?.focusBadge
+                            : lesson.focusBadge}
+                        </span>
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onSelectLesson(lesson, 'wb')}
-                      className="flex min-h-[48px] flex-col items-center justify-center rounded-xl bg-[#1b7a45] px-2 py-1.5 text-white shadow-[0_3px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
-                        <PencilLine className="h-3.5 w-3.5 shrink-0" />
-                        <span>Work Book</span>
-                      </span>
-                      <span className="text-[10px] font-bold text-white/90 tabular-nums">
-                        {lDone}/{lTotal} {wbComplete ? '✅' : '⭐'}
-                      </span>
-                    </button>
+                      <h3 className="mt-1.5 text-lg font-extrabold text-[#17302b] leading-snug">
+                        {cardTitle}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#4f6a5c] line-clamp-2">
+                        {tbLesson && effectiveLang === 'te' && getTbLessonTe(lesson.id)?.subtitle
+                          ? getTbLessonTe(lesson.id)?.subtitle
+                          : pickBilingualText(lesson.subtitle, effectiveLang)}
+                      </p>
+                    </div>
+
+                    {/* Two big tactile buttons (min-h 48px) */}
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#e8f2ec]">
+                      <button
+                        type="button"
+                        onClick={() => onSelectLesson(lesson, tbLesson ? 'tb' : 'wb')}
+                        className="flex min-h-[48px] flex-col items-center justify-center rounded-xl bg-[#2466a8] px-2 py-1.5 text-white shadow-[0_3px_0_#163f6d] active:translate-y-0.5 transition cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
+                          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                          <span>Text Book</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-white/90 tabular-nums">
+                          {tbDone}/{tbTotal}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onSelectLesson(lesson, 'wb')}
+                        className="flex min-h-[48px] flex-col items-center justify-center rounded-xl bg-[#1b7a45] px-2 py-1.5 text-white shadow-[0_3px_0_#11522e] active:translate-y-0.5 transition cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap">
+                          <PencilLine className="h-3.5 w-3.5 shrink-0" />
+                          <span>Work Book</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-white/90 tabular-nums">
+                          {lDone}/{lTotal} {wbComplete ? '✅' : '⭐'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

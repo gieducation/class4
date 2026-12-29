@@ -314,6 +314,15 @@ export function areVoicesLoaded(): boolean {
   return voicesLoaded;
 }
 
+export interface VoiceCheckSummary {
+  supported: boolean;
+  total: number;
+  teCount: number;
+  enCount: number;
+  bestTeLabel: string;
+  bestEnLabel: string;
+}
+
 export function getAvailableVoices(lang: 'te-IN' | 'en-IN'): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
   const voices = window.speechSynthesis.getVoices();
@@ -321,8 +330,48 @@ export function getAvailableVoices(lang: 'te-IN' | 'en-IN'): SpeechSynthesisVoic
   return voices
     .map((voice) => ({voice, score: scoreVoice(voice, lang)}))
     .filter((item) => item.score >= 0)
-    .sort((a, b) => b.score - a.score || a.voice.name.localeCompare(b.voice.name))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        Number(b.voice.localService) - Number(a.voice.localService) ||
+        a.voice.name.localeCompare(b.voice.name),
+    )
     .map((item) => item.voice);
+}
+
+export function refreshVoicesAndCheck(): VoiceCheckSummary {
+  const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  if (!supported) {
+    emitVoices();
+    return {
+      supported: false,
+      total: 0,
+      teCount: 0,
+      enCount: 0,
+      bestTeLabel: '',
+      bestEnLabel: '',
+    };
+  }
+
+  const all = window.speechSynthesis.getVoices();
+  if (all.length > 0) voicesLoaded = true;
+  const teVoices = getAvailableVoices('te-IN');
+  const enVoices = getAvailableVoices('en-IN');
+
+  if (teVoices.length > 0) {
+    voiceWarned = false;
+  }
+
+  emitVoices();
+
+  return {
+    supported: true,
+    total: all.length,
+    teCount: teVoices.length,
+    enCount: enVoices.length,
+    bestTeLabel: teVoices.length > 0 ? getBestVoiceLabel('te-IN') : '',
+    bestEnLabel: enVoices.length > 0 ? getBestVoiceLabel('en-IN') : '',
+  };
 }
 
 export function getPreferredVoiceURI(lang: 'te-IN' | 'en-IN'): string {
@@ -402,14 +451,24 @@ function attachGlobalLifecycleListeners(): void {
     window.speechSynthesis.addEventListener?.('voiceschanged', () => {
       const updated = window.speechSynthesis.getVoices();
       if (updated.length > 0) voicesLoaded = true;
+      if (getAvailableVoices('te-IN').length > 0) {
+        voiceWarned = false;
+      }
       emitVoices();
     });
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && snapshot.status !== 'idle') {
-      stopSpeech();
+    if (document.hidden) {
+      if (snapshot.status !== 'idle') {
+        stopSpeech();
+      }
+      return;
     }
+    refreshVoicesAndCheck();
+  });
+  window.addEventListener('focus', () => {
+    refreshVoicesAndCheck();
   });
   window.addEventListener('pagehide', () => stopSpeech());
   window.addEventListener('beforeunload', () => stopSpeech());
