@@ -90,7 +90,7 @@ export const TeluguVoiceGuideModal: React.FC<TeluguVoiceGuideModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[420px] max-h-[90dvh] overflow-y-auto rounded-[28px] border-2 border-[#b9dfc6] bg-white p-5 shadow-2xl space-y-4 animate-pop-in"
+        className="w-full max-w-[420px] max-h-[90dvh] overflow-y-auto rounded-[28px] border-2 border-[#f0c766] bg-[#fffdf5] p-5 shadow-2xl space-y-4 animate-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -120,9 +120,9 @@ export const TeluguVoiceGuideModal: React.FC<TeluguVoiceGuideModalProps> = ({
           </button>
         </div>
 
-        <p className="rounded-xl border border-[#e3efe7] bg-[#f6fbf7] px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#355543]">
-          భద్రతా కారణాల వల్ల బ్రౌజర్లు ఫోన్‌లోని వాయిస్ ప్యాక్‌లను స్వయంగా డౌన్‌లోడ్ చేయలేవు. కింది 3 చిన్న
-          దశలను అనుసరించి తెలుగు వాయిస్‌ను ఒక్కసారి ఇన్‌స్టాల్ చేయండి:
+        <p className="rounded-xl border border-[#f0dfae] bg-[#fff8e1] px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#5c4308]">
+          బ్రౌజర్‌లు ఫోన్ వాయిస్ ప్యాక్‌ను ఆటోమేటిక్‌గా డౌన్‌లోడ్ చేయలేవు. ఈ 3 చిన్న స్టెప్స్ చేస్తే యాప్
+          వెంటనే ఉత్తమ తెలుగు వాయిస్‌ను గుర్తిస్తుంది:
         </p>
 
         <ol className="space-y-2.5">
@@ -155,14 +155,14 @@ export const TeluguVoiceGuideModal: React.FC<TeluguVoiceGuideModalProps> = ({
 
         {status.kind === 'missing' && (
           <div className="rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3.5 py-2.5 text-xs font-bold leading-relaxed text-[#6b4700]">
-            తెలుగు వాయిస్ ఇంకా కనిపించలేదు. డౌన్‌లోడ్ పూర్తయ్యాక Chrome ను మూసి మళ్ళీ తెరవండి, ఆపై ఇక్కడ
-            మళ్ళీ చెక్ చేయండి.
+            ఇంకా తెలుగు వాయిస్ కనిపించలేదు. డౌన్‌లోడ్ పూర్తయిన తర్వాత Chrome ను ఒకసారి మళ్ళీ తెరిచి
+            చెక్ చేయండి.
           </div>
         )}
 
         {status.kind === 'unsupported' && (
           <div className="rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3.5 py-2.5 text-xs font-bold leading-relaxed text-[#6b4700]">
-            ఈ బ్రౌజర్‌లో ఆడియో వాయిస్ సదుపాయం లేదు. దయచేసి Google Chrome లో తెరవండి.
+            ఈ బ్రౌజర్‌లో వాయిస్ సదుపాయం లేదు. దయచేసి Google Chrome లో తెరవండి.
           </div>
         )}
 

@@ -134,7 +134,7 @@ export default function App() {
     syncVoiceStatus();
     const t = window.setTimeout(() => {
       refreshVoicesAndCheck();
-    }, 600);
+    }, 800);
     return () => {
       unsub();
       window.clearTimeout(t);
