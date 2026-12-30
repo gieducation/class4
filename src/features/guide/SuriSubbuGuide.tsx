@@ -94,7 +94,7 @@ const getBounds = () => {
       ? rawFooterTop
       : window.innerHeight - 56;
   const minY = Math.max(8, Math.round(headerBottom) + 6);
-  const maxY = Math.max(minY, Math.round(footerTop) - SIZE - 6);
+  const maxY = Math.max(minY, window.innerHeight - SIZE - 8);
   return {
     minX: 4,
     maxX: Math.max(4, window.innerWidth - SIZE - 4),
@@ -113,7 +113,11 @@ const clamp = (p: Point): Point => {
 
 const initial = (): Point => {
   const {maxX, maxY} = getBounds();
-  return clamp({x: maxX - 4, y: maxY - 4});
+  const rect = document.getElementById('suri-signature-strip')?.getBoundingClientRect();
+  return clamp({
+    x: maxX - 4,
+    y: rect ? rect.top + (rect.height - SIZE) / 2 : maxY,
+  });
 };
 
 const getSpeedMeta = (rate: SpeechRate) => {
