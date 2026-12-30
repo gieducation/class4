@@ -4,10 +4,13 @@ import {useSpeechState} from '../../hooks/useSpeechState';
 import {assetUrl} from '../../lib/assetUrl';
 import {isSpeechActiveFor, playChime, speakText} from '../../lib/audio';
 import {uiLabel} from '../../lib/bilingual';
+import {stripPrintPageRefs} from '../../lib/displayText';
 import type {AppLang} from '../../types/curriculum';
 import type {TextbookCard} from '../../types/textbook';
+import {KidVoiceBar} from '../KidVoiceBar';
 import type {ContentLang} from '../LanguageToggle';
 import {SpeakButton} from '../SpeakButton';
+import {SuriCheerSticker} from '../SuriCheerSticker';
 
 type RhymeProps = {
   card: Extract<TextbookCard, {type: 'rhyme'}>;
@@ -40,28 +43,40 @@ export const RhymeCard: React.FC<RhymeProps> = ({
 }) => {
   const [showOutcomes, setShowOutcomes] = useState(false);
   const speech = useSpeechState();
-  const fullPoemSpeech = card.lines.map(cleanVerseForSpeech).filter(Boolean).join('\n');
-  const listenLabel = lang === 'en-IN' ? 'Listen Poem' : 'గేయం వినండి';
+  const poemSourceId = `rhyme-full-${card.title}`;
+  const speechLines = card.lines.map(cleanVerseForSpeech);
+  const isPoemPlaying = speech.sourceId === poemSourceId && speech.status !== 'idle';
   const focusPrefix = lang === 'en-IN' ? 'Focus: ' : 'అక్షరాలు: ';
+  const isEn = lang === 'en-IN' || uiLang === 'en';
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-[#1b7a45]">
             {focusPrefix}
             {card.focusLetters.join(', ')}
           </p>
-          <h3 className="text-xl font-extrabold text-[#17302b]">{card.title}</h3>
+          <h3 className="text-xl font-extrabold text-[#17302b]">{stripPrintPageRefs(card.title)}</h3>
         </div>
-        <SpeakButton
-          text={fullPoemSpeech}
+        <KidVoiceBar
+          items={speechLines}
           lang={lang}
+          uiLang={uiLang}
+          sourceId={poemSourceId}
           onToast={onToast}
-          label={listenLabel}
-          showSpeed
         />
       </div>
+
+      <SuriCheerSticker
+        compact
+        tone="hint"
+        text={
+          isEn
+            ? 'Follow the glowing line as I sing, or tap any line!'
+            : 'మెరుస్తున్న పంక్తిని చూస్తూ వినండి! ఏ పంక్తినైనా నొక్కి మళ్ళీ వినవచ్చు.'
+        }
+      />
 
       {/* Collapsible Learning Outcomes (clean for kids, available for teachers/parents) */}
       <div className="rounded-2xl border border-[#d6e8dc] bg-[#f6fbf7]">
@@ -93,8 +108,10 @@ export const RhymeCard: React.FC<RhymeProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-2xl border border-[#eadfbe] bg-[#fffdf7] p-4">
         {card.lines.map((line, idx) => {
           const lineSourceId = `rhyme-${card.title}-${idx}`;
-          const lineSpeech = cleanVerseForSpeech(line);
-          const isActive = isSpeechActiveFor(speech, lineSourceId, lineSpeech, lang);
+          const lineSpeech = speechLines[idx];
+          const isActive =
+            (isPoemPlaying && idx === speech.itemIndex) ||
+            isSpeechActiveFor(speech, lineSourceId, lineSpeech, lang);
           return (
             <button
               key={idx}
@@ -109,10 +126,11 @@ export const RhymeCard: React.FC<RhymeProps> = ({
               aria-pressed={isActive}
               className={`text-left rounded-xl px-2.5 py-2 text-sm sm:text-base font-bold transition cursor-pointer whitespace-pre-line min-h-[44px] ${
                 isActive
-                  ? 'bg-[#fff0b3] text-[#5c3e00] ring-2 ring-[#e6b422]/60'
+                  ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422]'
                   : 'text-[#17302b] hover:bg-[#fff3cc] active:scale-[0.99]'
               }`}
             >
+              {isActive ? '🔊 ' : ''}
               {line}
             </button>
           );
@@ -166,6 +184,14 @@ export const ListenStoryCard: React.FC<ListenStoryProps> = ({
   onToast,
 }) => {
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const speech = useSpeechState();
+  const storyLines = card.story ?? [];
+  const storySourceId = `listen-story-${card.title}`;
+  const storyAltId = `${storySourceId}-te`;
+  const isStoryReading =
+    (speech.sourceId === storySourceId || speech.sourceId === storyAltId) &&
+    speech.status !== 'idle';
+  const isEn = lang === 'en-IN' || uiLang === 'en';
 
   const handleSelect = (qId: string, idx: number, correctIdx: number) => {
     setAnswers((prev) => ({...prev, [qId]: idx}));
@@ -180,21 +206,46 @@ export const ListenStoryCard: React.FC<ListenStoryProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-lg font-extrabold text-[#17302b]">{card.title}</h3>
-        <SpeakButton
-          text={[...card.prompts, ...(card.story ?? [])].join(' ')}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="min-w-0 flex-1 text-lg font-extrabold text-[#17302b]">
+          {stripPrintPageRefs(card.title)}
+        </h3>
+        <KidVoiceBar
+          items={storyLines.length > 0 ? storyLines : card.prompts}
           lang={lang}
+          uiLang={uiLang}
+          sourceId={storySourceId}
+          secondarySourceId={storyAltId}
           onToast={onToast}
-          size="sm"
-          showSpeed
         />
       </div>
 
+      <SuriCheerSticker
+        compact
+        tone="hint"
+        text={
+          isEn
+            ? 'Tap the speaker and follow the glowing line as you listen!'
+            : 'స్పీకర్ నొక్కి మెరుస్తున్న పంక్తిని చూస్తూ వినండి!'
+        }
+      />
+
       <ul className="space-y-1.5 rounded-2xl border border-[#e3efe7] bg-[#f6fbf7] p-3.5 text-sm font-semibold text-[#234135]">
-        {card.prompts.map((p, i) => (
-          <li key={i} className="whitespace-pre-line">• {p}</li>
-        ))}
+        {card.prompts.map((p, i) => {
+          const isPromptActive =
+            isStoryReading && storyLines.length === 0 && i === speech.itemIndex;
+          return (
+            <li
+              key={i}
+              className={`whitespace-pre-line rounded-xl px-2 py-1 transition ${
+                isPromptActive ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422]' : ''
+              }`}
+            >
+              {isPromptActive ? '🔊 ' : '• '}
+              {p}
+            </li>
+          );
+        })}
       </ul>
 
       {card.image && (
@@ -208,25 +259,27 @@ export const ListenStoryCard: React.FC<ListenStoryProps> = ({
         </div>
       )}
 
-      {card.story && card.story.length > 0 && (
+      {storyLines.length > 0 && (
         <div className="space-y-2 rounded-2xl border border-[#eadfbe] bg-[#fffdf7] p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-extrabold text-[#7d5200]">
-              {uiLabel(uiLang, 'చిత్రకథ', 'Picture Story', 'చిత్రకథ / Story')}
-            </h4>
-            <SpeakButton
-              text={card.story.join(' ')}
-              lang={lang}
-              onToast={onToast}
-              label={uiLabel(uiLang, 'కథ వినండి', 'Listen Story', 'కథ వినండి / Listen')}
-              showSpeed
-            />
-          </div>
-          {card.story.map((line, i) => (
-            <p key={i} className="text-sm sm:text-base leading-relaxed text-[#17302b] whitespace-pre-line">
-              {line}
-            </p>
-          ))}
+          <h4 className="text-sm font-extrabold text-[#7d5200]">
+            {uiLabel(uiLang, 'చిత్రకథ', 'Picture Story', 'చిత్రకథ / Story')}
+          </h4>
+          {storyLines.map((line, i) => {
+            const isActive = isStoryReading && i === speech.itemIndex;
+            return (
+              <p
+                key={i}
+                className={`rounded-xl px-2.5 py-1.5 text-sm sm:text-base leading-relaxed whitespace-pre-line transition ${
+                  isActive
+                    ? 'bg-[#ffefb3] text-[#4f3300] font-bold ring-2 ring-[#e6b422]'
+                    : 'text-[#17302b]'
+                }`}
+              >
+                {isActive ? '🔊 ' : ''}
+                {line}
+              </p>
+            );
+          })}
         </div>
       )}
 

@@ -31,6 +31,7 @@ export interface SpeechSnapshot {
   lang: 'te-IN' | 'en-IN';
   chunkIndex: number;
   chunkCount: number;
+  itemIndex: number;
   rate: SpeechRate;
 }
 
@@ -43,6 +44,8 @@ export interface SpeakOptions {
   interrupt?: boolean;
   /** Optional local MP3 URL; falls back cleanly to speech synthesis if missing or unplayable. */
   audioSrc?: string;
+  /** Optional list of logical lines/rows/words to keep speech.itemIndex synced 1:1 with the UI. */
+  items?: string[];
 }
 
 const RATE_STORAGE_KEY = 'dmb_speech_rate_v1';
@@ -132,6 +135,7 @@ const IDLE_SNAPSHOT: SpeechSnapshot = {
   lang: 'te-IN',
   chunkIndex: 0,
   chunkCount: 0,
+  itemIndex: -1,
   rate: currentRate,
 };
 
@@ -142,6 +146,7 @@ const voiceListeners = new Set<() => void>();
 // Internal playback queue & generation guard so cancel() callbacks never leak into the next session.
 let sessionId = 0;
 let chunks: string[] = [];
+let chunkToItem: number[] = [];
 let currentChunk = 0;
 let currentLang: 'te-IN' | 'en-IN' = 'te-IN';
 let currentText = '';
@@ -519,6 +524,7 @@ function speakChunkAt(index: number, activeSession: number): void {
   if (index >= chunks.length) {
     clearPauseTimer();
     chunks = [];
+    chunkToItem = [];
     currentChunk = 0;
     setSnapshot({...IDLE_SNAPSHOT, rate: currentRate});
     return;
@@ -535,6 +541,7 @@ function speakChunkAt(index: number, activeSession: number): void {
     lang: currentLang,
     chunkIndex: index,
     chunkCount: chunks.length,
+    itemIndex: index < chunkToItem.length ? chunkToItem[index] : index,
     rate: currentRate,
   });
 
@@ -644,6 +651,7 @@ export function stopSpeech(): void {
   sessionId += 1;
   clearPauseTimer();
   chunks = [];
+  chunkToItem = [];
   currentChunk = 0;
   disposeActiveAudio();
 
@@ -690,6 +698,7 @@ export function pauseSpeech(): void {
     ...snapshot,
     status: 'paused',
     chunkIndex: currentChunk,
+    itemIndex: currentChunk < chunkToItem.length ? chunkToItem[currentChunk] : currentChunk,
     rate: currentRate,
   });
 }
@@ -759,6 +768,7 @@ export function replaySpeech(): void {
   }
   if (chunks.length === 0) {
     chunks = splitIntoChunks(normalizeSpeechText(currentText, currentLang));
+    chunkToItem = chunks.map((_, idx) => idx);
   }
   currentChunk = 0;
   speakChunkAt(0, sessionId);
@@ -769,6 +779,7 @@ function startSpeechSynthesis(
   lang: 'te-IN' | 'en-IN',
   sourceId: string | null,
   onFallback?: (message: string) => void,
+  items?: string[],
 ): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     playChime('tap');
@@ -806,8 +817,35 @@ function startSpeechSynthesis(
     // Ignore
   }
 
-  const normalized = normalizeSpeechText(clean, lang);
-  if (!normalized) {
+  const nextChunks: string[] = [];
+  const nextMap: number[] = [];
+
+  if (items && items.length > 0) {
+    for (let i = 0; i < items.length; i += 1) {
+      const subChunks = splitIntoChunks(items[i] ?? '');
+      for (const sc of subChunks) {
+        const norm = normalizeSpeechText(sc, lang);
+        if (norm) {
+          nextChunks.push(norm);
+          nextMap.push(i);
+        }
+      }
+    }
+  } else {
+    const normalized = normalizeSpeechText(clean, lang);
+    if (normalized) {
+      const split = splitIntoChunks(normalized);
+      split.forEach((sc, idx) => {
+        nextChunks.push(sc);
+        nextMap.push(idx);
+      });
+    }
+  }
+
+  if (nextChunks.length === 0) {
+    chunks = [];
+    chunkToItem = [];
+    currentChunk = 0;
     if (snapshot.status !== 'idle') {
       setSnapshot({...IDLE_SNAPSHOT, rate: currentRate});
     }
@@ -818,7 +856,8 @@ function startSpeechSynthesis(
   currentLang = lang;
   currentSourceId = sourceId;
   activeFallback = onFallback;
-  chunks = splitIntoChunks(normalized);
+  chunks = nextChunks;
+  chunkToItem = nextMap;
   currentChunk = 0;
 
   speakChunkAt(0, activeSession);
@@ -848,6 +887,7 @@ function startAudioFile(
   currentSourceId = sourceId;
   activeFallback = onFallback;
   chunks = [];
+  chunkToItem = [];
   currentChunk = 0;
 
   try {
@@ -883,6 +923,7 @@ function startAudioFile(
       lang,
       chunkIndex: 0,
       chunkCount: 1,
+      itemIndex: 0,
       rate: currentRate,
     });
 
@@ -911,7 +952,7 @@ export function speakText(
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('dmb-sound-muted'));
     return;
   }
-  const clean = text.trim();
+  const clean = text.trim() || (options?.items?.filter((x) => x.trim()).join(' ') ?? '');
   if (!clean) return;
 
   const sourceId = options?.sourceId ?? null;
@@ -940,7 +981,7 @@ export function speakText(
   }
 
   disposeActiveAudio();
-  startSpeechSynthesis(clean, lang, sourceId, onFallback);
+  startSpeechSynthesis(clean, lang, sourceId, onFallback, options?.items);
 }
 
 export function splitTeluguGraphemes(word: string): string[] {

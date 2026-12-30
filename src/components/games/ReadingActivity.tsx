@@ -1,8 +1,11 @@
-import React, {useState} from 'react';
+import React, {useId, useState} from 'react';
+import {useSpeechState} from '../../hooks/useSpeechState';
 import {playChime} from '../../lib/audio';
 import {assetUrl} from '../../lib/assetUrl';
+import {stripPrintPageRefs} from '../../lib/displayText';
 import type {AppLang, ReadingPassage} from '../../types/curriculum';
-import {SpeakButton} from '../SpeakButton';
+import {KidVoiceBar} from '../KidVoiceBar';
+import {SuriCheerSticker} from '../SuriCheerSticker';
 
 interface ReadingActivityProps {
   title: string;
@@ -21,6 +24,12 @@ export const ReadingActivity: React.FC<ReadingActivityProps> = ({
 }) => {
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
   const [shake, setShake] = useState<string | null>(null);
+  const autoId = useId();
+  const speech = useSpeechState();
+  const primaryId = `wb-reading-${autoId}`;
+  const altId = `${primaryId}-alt`;
+  const isReading =
+    (speech.sourceId === primaryId || speech.sourceId === altId) && speech.status !== 'idle';
 
   const pick = (qid: string, oi: number, correctIdx: number) => {
     if (answered[qid]) return;
@@ -40,19 +49,35 @@ export const ReadingActivity: React.FC<ReadingActivityProps> = ({
 
   return (
     <div className="rounded-[22px] bg-white p-4 shadow-[0_3px_14px_rgba(27,122,69,0.12)] space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-lg font-extrabold text-[#1b7a45]">{title}</h3>
-        <SpeakButton
-          text={`${passage.title}. ${passage.lines.join(' ')}`}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="min-w-0 flex-1 text-lg font-extrabold text-[#1b7a45]">
+          {stripPrintPageRefs(title)}
+        </h3>
+        <KidVoiceBar
+          items={passage.lines}
           lang={lang}
+          sourceId={primaryId}
+          secondarySourceId={altId}
+          labelEn="Read"
+          labelTe="వినండి"
           onToast={onToast}
-          size="sm"
-          showSpeed
         />
       </div>
 
+      <SuriCheerSticker
+        compact
+        tone="hint"
+        text={
+          lang === 'en-IN'
+            ? 'Follow the glowing line as you listen, then answer below!'
+            : 'స్పీకర్ నొక్కి మెరుస్తున్న పంక్తిని చూస్తూ వినండి, ఆపై ప్రశ్నలకు జవాబు ఇవ్వండి!'
+        }
+      />
+
       <div className="rounded-2xl border-2 border-[#cbe5d4] bg-[#f4fbf6] p-4 space-y-2">
-        <h4 className="text-xl font-extrabold text-[#1b7a45]">{passage.title}</h4>
+        <h4 className="text-xl font-extrabold text-[#1b7a45]">
+          {stripPrintPageRefs(passage.title)}
+        </h4>
         {passage.image && (
           <img
             src={assetUrl(passage.image)}
@@ -61,9 +86,20 @@ export const ReadingActivity: React.FC<ReadingActivityProps> = ({
           />
         )}
         <div className="space-y-1 text-base font-semibold leading-relaxed text-[#17302b]">
-          {passage.lines.map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
+          {passage.lines.map((line, i) => {
+            const isActive = isReading && i === speech.itemIndex;
+            return (
+              <p
+                key={i}
+                className={`rounded-xl px-2.5 py-1 transition ${
+                  isActive ? 'bg-[#ffefb3] text-[#4f3300] ring-2 ring-[#e6b422]' : ''
+                }`}
+              >
+                {isActive ? '🔊 ' : ''}
+                {line}
+              </p>
+            );
+          })}
         </div>
       </div>
 

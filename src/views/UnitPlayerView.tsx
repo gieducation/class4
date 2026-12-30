@@ -1,8 +1,9 @@
-import {ArrowLeft, BookOpen, ChevronRight, PencilLine} from 'lucide-react';
+import {ArrowLeft, BookOpen, ChevronLeft, ChevronRight, PencilLine} from 'lucide-react';
 import React, {useEffect, useMemo, useState} from 'react';
 import {BooksSuriGuide} from '../components/BooksSuriGuide';
 import {BrandCompactFooter} from '../components/brand/SignatureFooter';
 import {LanguageToggle, type ContentLang} from '../components/LanguageToggle';
+import {SuriCheerSticker} from '../components/SuriCheerSticker';
 import {TracingCanvas} from '../components/TracingCanvas';
 import {SpeakButton} from '../components/SpeakButton';
 import {
@@ -26,6 +27,7 @@ import {TextbookPlayer} from '../components/textbook/TextbookPlayer';
 import {playChime, speakText, stopSpeech} from '../lib/audio';
 import {assetUrl} from '../lib/assetUrl';
 import {localizeTextbookLesson, localizeUnitLesson, uiLabel} from '../lib/bilingual';
+import {stripPrintPageRefs} from '../lib/displayText';
 import type {SelfCheckLevel, UnitLesson} from '../types/curriculum';
 import type {TextbookLesson} from '../types/textbook';
 
@@ -101,23 +103,46 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
       ).length
     : 0;
   const lessonStars = lessonTbDone + lessonWbDone;
+  const allWbDone =
+    activeLesson.steps.length > 0 && lessonWbDone >= activeLesson.steps.length;
 
   const completeCurrent = () => {
+    const firstTime = !isDone;
     onMarkStepDone(stepKey);
+    if (firstTime) {
+      playChime('star');
+    }
     onToast(
-      uiLabel(
-        uiLang,
-        'శభాష్! ⭐ నక్షత్రం గెలిచావు!',
-        'Great job! ⭐ Star earned!',
-        'శభాష్! Great job! ⭐',
-      ),
+      firstTime
+        ? uiLabel(
+            uiLang,
+            'శభాష్! ⭐ నక్షత్రం గెలిచావు!',
+            'Great job! ⭐ Star earned!',
+            'శభాష్! Great job! ⭐',
+          )
+        : uiLabel(
+            uiLang,
+            'బాగుంది! మళ్ళీ ఆడావు 👏',
+            'Nice job playing again 👏',
+            'బాగుంది! Nice job 👏',
+          ),
     );
+  };
+
+  const goPrev = () => {
+    if (stepIdx > 0) {
+      setStepIdx((i) => i - 1);
+      setTraceWordIdx(0);
+      window.scrollTo({top: 0, behavior: 'smooth'});
+      playChime('tap');
+    }
   };
 
   const goNext = () => {
     if (stepIdx < activeLesson.steps.length - 1) {
       setStepIdx((i) => i + 1);
       setTraceWordIdx(0);
+      window.scrollTo({top: 0, behavior: 'smooth'});
       playChime('tap');
     } else {
       onBack();
@@ -135,7 +160,7 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
                 <h3 className="text-lg font-extrabold text-[#17302b]">{b.title}</h3>
                 {b.subtitle && <p className="text-xs font-medium text-[#4f6a5c]">{b.subtitle}</p>}
               </div>
-              <SpeakButton text={b.title} lang={activeLesson.lang} size="sm" />
+              <SpeakButton text={b.title} lang={activeLesson.lang} onToast={onToast} size="sm" />
             </div>
             {b.image && (
               <img
@@ -188,7 +213,7 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
                 <h3 className="text-lg font-extrabold text-[#17302b]">{b.title}</h3>
                 <p className="text-xs font-medium text-[#4f6a5c] mt-0.5">{b.instruction}</p>
               </div>
-              <SpeakButton text={b.instruction} lang={activeLesson.lang} size="sm" />
+              <SpeakButton text={b.instruction} lang={activeLesson.lang} onToast={onToast} size="sm" />
             </div>
             {b.image && (
               <div className="overflow-hidden rounded-2xl border-2 border-[#d4e8db] bg-white p-2">
@@ -337,7 +362,7 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
                 <h3 className="text-lg font-extrabold text-[#17302b]">{b.title}</h3>
                 <p className="text-xs font-medium text-[#4f6a5c] mt-0.5">{b.instruction}</p>
               </div>
-              <SpeakButton text={currentWord.text} lang={activeLesson.lang} size="sm" />
+              <SpeakButton text={currentWord.text} lang={activeLesson.lang} onToast={onToast} size="sm" />
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -482,7 +507,9 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
           </button>
 
           <h1 className="min-w-0 flex-1 truncate text-center text-sm sm:text-base font-extrabold text-[#17302b] whitespace-nowrap">
-            {mode === 'tb' && activeTextbookLesson ? activeTextbookLesson.title : activeLesson.title}
+            {stripPrintPageRefs(
+              mode === 'tb' && activeTextbookLesson ? activeTextbookLesson.title : activeLesson.title,
+            )}
           </h1>
 
           <span
@@ -603,27 +630,50 @@ export const UnitPlayerView: React.FC<UnitPlayerViewProps> = ({
             })}
           </div>
 
+          {allWbDone && (
+            <SuriCheerSticker
+              tone="celebrate"
+              text={uiLabel(
+                uiLang,
+                '🎉 శభాష్! ఈ పాఠంలోని అన్ని ఆటలు పూర్తి చేసి బంగారు నక్షత్రాలు గెలిచావు!',
+                '🎉 Awesome! You completed every game in this lesson!',
+                '🎉 శభాష్! అన్ని Work Book ఆటలు పూర్తి!',
+              )}
+            />
+          )}
+
           {/* Active Game Card */}
           <section className="rounded-[24px] border-2 border-[#cbe4d4] bg-white p-4 sm:p-5 shadow-[0_3px_14px_rgba(27,122,69,0.08)]">
             <React.Fragment key={stepKey}>{renderBlock()}</React.Fragment>
 
-            <div className="mt-5 flex items-center justify-between gap-2 border-t border-[#e6f0ea] pt-3.5">
-              <span className="text-xs font-bold text-[#4f6a5c]">
+            <div className="mt-5 space-y-2.5 border-t border-[#e6f0ea] pt-3.5">
+              <p className="text-center text-xs font-extrabold text-[#4f6a5c] tabular-nums">
                 {stepIdx + 1} / {activeLesson.steps.length}{' '}
                 {isDone ? uiLabel(uiLang, '· ⭐ పూర్తి', '· ⭐ Done', '· ⭐ పూర్తి') : ''}
-              </span>
-              <button
-                type="button"
-                onClick={goNext}
-                className="inline-flex items-center gap-1 rounded-xl bg-[#ffc83d] px-4 py-2 text-sm font-extrabold text-[#3c2a00] shadow-[0_3px_0_#d19a11] active:translate-y-0.5 cursor-pointer"
-              >
-                <span>
-                  {stepIdx < activeLesson.steps.length - 1
-                    ? uiLabel(uiLang, 'తర్వాతి ఆట', 'Next Activity', 'తర్వాతి ఆట')
-                    : uiLabel(uiLang, 'పాఠాల జాబితాకు', 'Back to Lessons', 'పాఠాల జాబితాకు')}
-                </span>
-                <ChevronRight className="h-4 w-4" />
-              </button>
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={stepIdx === 0}
+                  onClick={goPrev}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-1 rounded-2xl bg-[#2466a8] px-3 py-2 text-xs sm:text-sm font-extrabold text-white shadow-[0_4px_0_#163f6d] active:translate-y-0.5 disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                >
+                  <ChevronLeft className="h-4 w-4 shrink-0" />
+                  <span>{uiLabel(uiLang, 'వెనక్కి', 'Back', 'వెనక్కి')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-1 rounded-2xl bg-[#1b7a45] px-3 py-2 text-xs sm:text-sm font-extrabold text-white shadow-[0_4px_0_#11522e] active:translate-y-0.5 cursor-pointer whitespace-nowrap"
+                >
+                  <span>
+                    {stepIdx < activeLesson.steps.length - 1
+                      ? uiLabel(uiLang, 'తర్వాతి ఆట', 'Next Game', 'తర్వాతి ఆట')
+                      : uiLabel(uiLang, 'పాఠాల జాబితాకు', 'Lessons', 'పాఠాల జాబితాకు')}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                </button>
+              </div>
             </div>
           </section>
 

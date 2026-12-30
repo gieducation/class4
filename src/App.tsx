@@ -7,7 +7,7 @@ import {IndianFlagIcon} from './components/IndianFlagIcon';
 import {CONTENT_LANG_KEY, type ContentLang} from './components/LanguageToggle';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PWAInstallButton, PWAShareButton} from './components/PWAInstallButton';
-import {TeluguVoiceGuideModal} from './components/TeluguVoiceGuideModal';
+import {getVoiceBannerText, TeluguVoiceGuideModal} from './components/TeluguVoiceGuideModal';
 import {ENGLISH_LESSONS, ENGLISH_MISCONCEPTIONS} from './data/english';
 import {EVS_LESSONS, EVS_MISCONCEPTIONS} from './data/evs';
 import {MATHS_LESSONS, MATHS_MISCONCEPTIONS} from './data/maths';
@@ -392,10 +392,7 @@ export default function App() {
     >
       <div className="pointer-events-auto mx-auto flex max-w-[720px] items-start gap-2 rounded-2xl border border-[#f0c766] bg-[#fff8e1] px-3 py-2 text-[11px] font-bold leading-snug text-[#6b4700] shadow-md">
         <div className="flex-1 min-w-0 space-y-1.5">
-          <p>
-            తెలుగు వాయిస్ కోసం: Settings → Text-to-speech → Google → Install voice data → తెలుగు
-            ఇన్‌స్టాల్ చేయండి.
-          </p>
+          <p>{getVoiceBannerText()}</p>
           <button
             type="button"
             onClick={() => setVoiceGuideOpen(true)}
@@ -505,6 +502,8 @@ export default function App() {
             allLessons={allLessons}
             subjectStats={subjectStats}
             totalStars={totalStars}
+            streakDays={activeStreakCount}
+            lastLesson={lastLessonInfo}
             banner={teluguVoiceBannerNode}
             onBackHome={() => navigateTab('home')}
             onOpenSubject={openSubject}
